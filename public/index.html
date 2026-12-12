@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hariyenes - Nền tảng kiếm thưởng trực tuyến</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="bgParticles" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:1;"></canvas>
+  <!-- Auth Modal -->
+  <div id="authOverlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="brand-logo" style="justify-content:center; margin-bottom: 16px;">
+        <span class="logo-icon">👑</span>
+        <span class="logo-text">Hariyenes</span>
+      </div>
+      <h2 id="authTitle">Đăng nhập tài khoản</h2>
+      <form id="authForm">
+        <div class="form-group">
+          <label>Tên đăng nhập</label>
+          <input type="text" id="authUsername" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập" required />
+        </div>
+        <div class="form-group hidden" id="authEmailGroup">
+          <label>Gmail</label>
+          <input type="email" id="authEmail" name="email" autocomplete="email" placeholder="Nhập địa chỉ Gmail" />
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required />
+        </div>
+        <div class="form-group hidden" id="authRefGroup">
+          <label>Mã giới thiệu (không bắt buộc)</label>
+          <input type="text" id="authReferral" placeholder="Nhập mã giới thiệu nếu có" />
+        </div>
+        <div id="authError" class="error-msg hidden"></div>
+        <button type="submit" class="btn-primary full-width" id="authSubmitBtn">Đăng nhập</button>
+      </form>
+      <p class="auth-switch">
+        <span id="authSwitchText">Chưa có tài khoản?</span>
+        <a href="#" id="authSwitchLink">Đăng ký ngay</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Top Navbar (Full-width, no sidebar) -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-logo">
+        <span class="logo-icon">👑</span>
+        <span class="logo-text">Hariyenes</span>
+      </div>
+      <nav class="topbar-nav">
+        <button class="nav-pill active" data-tab="overview">Trang chủ</button>
+        <button class="nav-pill" data-tab="tasks">Nhiệm vụ</button>
+        <button class="nav-pill" data-tab="leaderboard">Xếp hạng</button>
+        <button class="nav-pill" data-tab="referral">Giới thiệu</button>
+        <button class="nav-pill" data-tab="withdraw">Rút tiền</button>
+        <button class="nav-pill" data-tab="stats">Lịch sử</button>
+        <button class="nav-pill" data-tab="donate">Donate</button>
+        <button class="nav-pill" data-tab="cskh">CSKH</button>
+      </nav>
+      <div class="topbar-right">
+        <span class="balance-badge" id="topBalance">0 đ</span>
+        <span class="user-name" id="topUsername">Khách</span>
+        <button class="btn-logout" id="logoutBtn">Thoát</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Full-width Centered Container -->
+  <main class="container">
+    <!-- Tab: Overview (Unique Bento Layout) -->
+    <section id="tab-overview" class="tab-panel active">
+      <!-- Top Bento Row: Welcome & Wallet -->
+      <div class="bento-top">
+        <div class="welcome-banner">
+          <div class="badge-gold">✨ HARIYENES PLATFORM</div>
+          <h1>Xin chào, <span id="welcomeUser">bạn</span>!</h1>
+          <p class="subtitle">Hoàn thành nhiệm vụ vượt link, chia sẻ tỷ lệ 5/5 minh bạch và rút thưởng 24/7.</p>
+          <div class="banner-actions">
+            <button class="btn-primary" data-tab="tasks">⚡ Bắt đầu vượt link</button>
+            <button class="btn-outline" id="bannerCheckinBtn">📅 Điểm danh (+100đ)</button>
+            <button class="btn-outline" data-tab="referral">👥 Mời bạn (+1.000đ)</button>
+            <button class="btn-outline" data-tab="leaderboard">🏆 Xem BXH</button>
+          </div>
+        </div>
+
+        <div class="wallet-bento">
+          <div class="wallet-bento-top">
+            <span>VÍ HARIYENES</span>
+            <span class="live-dot">● HOẠT ĐỘNG</span>
+          </div>
+          <div class="wallet-bento-balance" id="heroBalance">0 đ</div>
+          <div class="wallet-bento-meta">
+            <span>Tổng đã kiếm: <strong id="heroTotalEarned">0 đ</strong></span>
+            <button class="btn-gold-sm" data-tab="withdraw">Rút tiền →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Row: 4-Column KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">Số dư khả dụng</div>
+          <div class="kpi-value" id="cardBalance">0 đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng thu nhập</div>
+          <div class="kpi-value" id="cardTotalEarned">0 đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Vượt link hôm nay</div>
+          <div class="kpi-value" id="statShortlink">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng giao dịch</div>
+          <div class="kpi-value" id="cardTxCount">0</div>
+        </div>
+      </div>
+
+      <!-- Hidden sync elements for JS compatibility -->
+      <span id="sideBalance" class="hidden">0 đ</span>
+      <span id="sideUsername" class="hidden"></span>
+      <span id="heroTxCount" class="hidden">0</span>
+
+      <!-- Bottom Row: Quick Navigation Cards -->
+      <div class="section-heading">Tiện ích & Khu vực chính</div>
+      <div class="feature-grid">
+        <div class="feature-card" data-tab="tasks">
+          <div class="feature-icon">⚡</div>
+          <div>
+            <div class="feature-title">Nhiệm vụ Vượt link</div>
+            <div class="feature-desc">LinkTop, LayMa, OnTop, AzLink</div>
+          </div>
+        </div>
+        <div class="feature-card" data-tab="withdraw">
+          <div class="feature-icon">💳</div>
+          <div>
+            <div class="feature-title">Rút tiền nhanh</div>
+            <div class="feature-desc">MoMo, Ngân hàng, Thẻ cào</div>
+          </div>
+        </div>
+        <div class="feature-card" data-tab="leaderboard">
+          <div class="feature-icon">🏆</div>
+          <div>
+            <div class="feature-title">Bảng xếp hạng</div>
+            <div class="feature-desc">Đua top Ngày & Tuần</div>
+          </div>
+        </div>
+        <div class="feature-card" id="quickCheckinBtn">
+          <div class="feature-icon">📅</div>
+          <div>
+            <div class="feature-title">Điểm danh hằng ngày</div>
+            <div class="feature-desc">Nhận ngay +100đ mỗi ngày</div>
+          </div>
+        </div>
+        <div class="feature-card" data-tab="donate">
+          <div class="feature-icon">💛</div>
+          <div>
+            <div class="feature-title">Donate duy trì web</div>
+            <div class="feature-desc">Góp sức phát triển Hariyenes</div>
+          </div>
+        </div>
+        <div class="feature-card" data-tab="cskh">
+          <div class="feature-icon">🎧</div>
+          <div>
+            <div class="feature-title">Hỗ trợ CSKH</div>
+            <div class="feature-desc">Trực tuyến 24/7</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Tasks -->
+    <section id="tab-tasks" class="tab-panel">
+      <div class="page-head">
+        <h2>Nhiệm vụ Vượt Link</h2>
+        <p class="subtitle">Chọn nguồn vượt link bên dưới để nhận thưởng vào ví.</p>
+      </div>
+      <div id="shortlinkList" class="tasks-grid"></div>
+    </section>
+
+    <!-- Tab: Withdraw -->
+    <section id="tab-withdraw" class="tab-panel">
+      <div class="page-head">
+        <h2>Rút tiền thưởng</h2>
+        <p class="subtitle">Số dư tối thiểu để rút là 70.000 đ.</p>
+      </div>
+      <div class="card-panel">
+        <form id="withdrawForm">
+          <div class="form-group">
+            <label>Phương thức nhận tiền</label>
+            <select id="withdrawMethod">
+              <option value="Momo">Ví MoMo</option>
+              <option value="Bank">Chuyển khoản Ngân hàng</option>
+              <option value="TheCao">Thẻ cào điện thoại</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Số tài khoản / Số điện thoại</label>
+            <input type="text" id="withdrawAccount" placeholder="Nhập SĐT MoMo hoặc STK ngân hàng" required />
+          </div>
+          <div class="form-group">
+            <label>Số tiền muốn rút (đ)</label>
+            <input type="number" id="withdrawAmount" min="70000" step="1000" value="70000" required />
+          </div>
+          <button type="submit" class="btn-primary">Gửi yêu cầu rút tiền</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tab: Leaderboard -->
+    <section id="tab-leaderboard" class="tab-panel">
+      <div class="page-head">
+        <h2>Bảng xếp hạng</h2>
+        <p class="subtitle">Top thành viên kiếm thưởng nhiều nhất theo ngày, tuần và tháng.</p>
+      </div>
+      <div class="kpi-strip" style="grid-template-columns: repeat(3, 1fr); margin-bottom:16px;">
+        <div class="kpi-card">
+          <div class="kpi-label">🥇 Top 1 Tháng</div>
+          <div class="kpi-value" style="color:var(--primary-dark);">30.000 đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🥈 Top 2 Tháng</div>
+          <div class="kpi-value" style="color:var(--primary-dark);">20.000 đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🥉 Top 3 Tháng</div>
+          <div class="kpi-value" style="color:var(--primary-dark);">10.000 đ</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <button class="btn-primary" id="lbDayBtn">Hôm nay (Ngày)</button>
+        <button class="btn-outline" id="lbWeekBtn">Tuần này (Tuần)</button>
+        <button class="btn-outline" id="lbMonthBtn">Tháng này (Tháng)</button>
+      </div>
+      <div class="card-panel">
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>Hạng</th>
+              <th>Thành viên</th>
+              <th>Số nhiệm vụ</th>
+              <th>Thu nhập</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Referral -->
+    <section id="tab-referral" class="tab-panel">
+      <div class="page-head">
+        <h2>Mã giới thiệu của bạn</h2>
+        <p class="subtitle">Chia sẻ mã giới thiệu để mời bạn bè tham gia Hariyenes — Nhận ngay <strong>+1.000đ</strong> cho mỗi lượt đăng ký hợp lệ.</p>
+      </div>
+      <div class="card-panel">
+        <div class="form-group">
+          <label>Mã giới thiệu</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="myReferralCode" readonly style="font-weight:700; letter-spacing:1px;" />
+            <button type="button" class="btn-primary" id="copyRefBtn">Sao chép</button>
+          </div>
+        </div>
+        <div style="margin-top:12px; font-size:14px; color:var(--muted);">
+          Số người bạn đã giới thiệu: <strong id="referralCount" style="color:var(--primary-dark);">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Donate -->
+    <section id="tab-donate" class="tab-panel">
+      <div class="page-head">
+        <h2>Donate duy trì website</h2>
+        <p class="subtitle">Mọi đóng góp của bạn giúp Hariyenes duy trì server ổn định và nâng cấp tính năng mới.</p>
+      </div>
+      <div class="kpi-strip" style="grid-template-columns: repeat(2, 1fr); margin-bottom:20px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Ví MoMo nhận Donate</div>
+          <div class="kpi-value" style="font-size:18px;">09xx.xxx.xxx (HARIYENES)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ngân hàng MB Bank</div>
+          <div class="kpi-value" style="font-size:18px;">0000.xxxx.xxxx (HARIYENES)</div>
+        </div>
+      </div>
+      <div class="card-panel" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center;">
+        <div style="text-align:center;">
+          <img src="donate-qr.jpg" alt="QR Donate Hariyenes" style="width:200px; height:auto; border-radius:12px; border:1px solid var(--border); box-shadow:var(--shadow-sm);" />
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">Quét mã QR để ủng hộ</div>
+        </div>
+        <form id="donateForm" style="flex:1; min-width:240px;">
+          <div class="form-group">
+            <label>Hoặc ủng hộ trực tiếp từ số dư ví (tối thiểu 1.000đ)</label>
+            <input type="number" id="donateAmount" min="1000" step="1000" value="5000" required />
+          </div>
+          <button type="submit" class="btn-primary">💛 Gửi Donate ngay</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tab: CSKH -->
+    <section id="tab-cskh" class="tab-panel">
+      <div class="page-head">
+        <h2>Chăm sóc khách hàng (CSKH)</h2>
+        <p class="subtitle">Kênh hỗ trợ trực tuyến 24/7 dành cho thành viên Hariyenes.</p>
+      </div>
+      <div class="kpi-strip" style="grid-template-columns: repeat(3, 1fr); margin-bottom:20px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Telegram Hỗ trợ</div>
+          <div class="kpi-value" style="font-size:18px;">@HariyenesSupport</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Email CSKH</div>
+          <div class="kpi-value" style="font-size:18px;">cskh@hariyenes.vn</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Thời gian làm việc</div>
+          <div class="kpi-value" style="font-size:18px;">24/7</div>
+        </div>
+      </div>
+      <div class="card-panel">
+        <form id="cskhForm">
+          <div class="form-group">
+            <label>Nội dung cần hỗ trợ</label>
+            <input type="text" id="cskhMessage" placeholder="Nhập vấn đề bạn gặp phải (VD: Lỗi rút tiền, chưa cộng thưởng...)" required />
+          </div>
+          <button type="submit" class="btn-primary">Gửi yêu cầu hỗ trợ</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tab: Stats -->
+    <section id="tab-stats" class="tab-panel">
+      <div class="page-head">
+        <h2>Lịch sử giao dịch</h2>
+        <p class="subtitle">50 giao dịch gần nhất của bạn.</p>
+      </div>
+      <div class="card-panel">
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Loại</th>
+              <th>Mô tả</th>
+              <th>Số tiền</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
