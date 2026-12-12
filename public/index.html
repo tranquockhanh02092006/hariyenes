@@ -27,7 +27,10 @@
         </div>
         <div class="form-group">
           <label>Mật khẩu</label>
-          <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required />
+          <div style="position:relative;">
+            <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required style="padding-right:42px;" />
+            <button type="button" id="togglePasswordBtn" title="Hiện/Ẩn mật khẩu" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:16px;">👁️</button>
+          </div>
         </div>
         <div class="form-group hidden" id="authRefGroup">
           <label>Mã giới thiệu (không bắt buộc)</label>

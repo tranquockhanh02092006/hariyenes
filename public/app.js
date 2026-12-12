@@ -66,6 +66,18 @@ document.getElementById('authSwitchLink').addEventListener('click', (e) => {
   document.getElementById('authError').classList.add('hidden');
 });
 
+document.getElementById('togglePasswordBtn').addEventListener('click', () => {
+  const pwInput = document.getElementById('authPassword');
+  const btn = document.getElementById('togglePasswordBtn');
+  if (pwInput.type === 'password') {
+    pwInput.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    pwInput.type = 'password';
+    btn.textContent = '👁️';
+  }
+});
+
 document.getElementById('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const username = document.getElementById('authUsername').value;
