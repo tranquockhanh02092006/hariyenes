@@ -235,7 +235,7 @@ app.post('/api/donate', authMiddleware, async (req, res) => {
   if (!numAmount || numAmount < 1000) {
     return res.status(400).json({ error: 'Số tiền ủng hộ tối thiểu là 1.000đ' });
   }
-  const user = await db.get('SELECT balance FROM users WHERE id = ?', [req.user.id]);
+  const user = await db.get('SELECT username, balance FROM users WHERE id = ?', [req.user.id]);
   if (user.balance < numAmount) {
     return res.status(400).json({ error: 'Số dư ví không đủ' });
   }
@@ -259,7 +259,7 @@ app.post('/api/withdraw', authMiddleware, async (req, res) => {
   if (!method || !account_info) {
     return res.status(400).json({ error: 'Vui lòng nhập phương thức và thông tin nhận tiền' });
   }
-  const user = await db.get('SELECT balance FROM users WHERE id = ?', [req.user.id]);
+  const user = await db.get('SELECT username, balance FROM users WHERE id = ?', [req.user.id]);
   if (user.balance < numAmount) {
     return res.status(400).json({ error: 'Số dư khả dụng không đủ' });
   }
@@ -279,6 +279,10 @@ app.post('/api/withdraw', authMiddleware, async (req, res) => {
     'pending',
   ]);
 
+  notifyTelegram(
+    `🔔 YÊU CẦU RÚT TIỀN MỚI\n👤 Thành viên: ${user.username}\n💰 Số tiền: ${numAmount.toLocaleString('vi-VN')}đ\n💳 Phương thức: ${method}\n📌 Tài khoản: ${account_info}`
+  );
+
   res.json({ message: `Đã gửi yêu cầu rút ${numAmount.toLocaleString('vi-VN')}đ thành công!` });
 });
 
@@ -288,8 +292,135 @@ app.get('/api/transactions', authMiddleware, async (req, res) => {
   res.json({ transactions });
 });
 
+const ADMIN_KEY = process.env.ADMIN_KEY || 'hariyenes2026';
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
+
+async function notifyTelegram(text) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text }),
+    });
+  } catch (err) {
+    console.error('Telegram notify error:', err.message);
+  }
+}
+
+function adminMiddleware(req, res, next) {
+  const key = req.headers['x-admin-key'];
+  if (!key || key !== ADMIN_KEY) {
+    return res.status(401).json({ error: 'Sai mật khẩu Admin' });
+  }
+  next();
+}
+
+// Admin: Overview & Withdrawals
+app.get('/api/admin/overview', adminMiddleware, async (req, res) => {
+  try {
+    const usersRow = await db.get('SELECT COUNT(*) as count FROM users');
+    const revRow = await db.get('SELECT COALESCE(SUM(platform_fee), 0) as total FROM transactions');
+    const withdrawals = await db.all(
+      `SELECT w.*, u.username, u.email
+       FROM withdrawals w
+       JOIN users u ON w.user_id = u.id
+       ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.id DESC
+       LIMIT 100`
+    );
+    res.json({
+      totalUsers: Number(usersRow.count),
+      platformRevenue: Number(revRow.total),
+      withdrawals,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Lỗi tải dữ liệu Admin' });
+  }
+});
+
+// Admin: Approve withdrawal
+app.post('/api/admin/withdrawals/:id/approve', adminMiddleware, async (req, res) => {
+  const w = await db.get('SELECT * FROM withdrawals WHERE id = ?', [req.params.id]);
+  if (!w || w.status !== 'pending') {
+    return res.status(400).json({ error: 'Yêu cầu không hợp lệ hoặc đã xử lý' });
+  }
+  await db.run("UPDATE withdrawals SET status = 'completed' WHERE id = ?", [w.id]);
+  res.json({ message: 'Đã duyệt yêu cầu rút tiền!' });
+});
+
+// Admin: Reject withdrawal & refund
+app.post('/api/admin/withdrawals/:id/reject', adminMiddleware, async (req, res) => {
+  const w = await db.get('SELECT * FROM withdrawals WHERE id = ?', [req.params.id]);
+  if (!w || w.status !== 'pending') {
+    return res.status(400).json({ error: 'Yêu cầu không hợp lệ hoặc đã xử lý' });
+  }
+  await db.run("UPDATE withdrawals SET status = 'rejected' WHERE id = ?", [w.id]);
+  await db.run('UPDATE users SET balance = balance + ? WHERE id = ?', [w.amount, w.user_id]);
+  await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
+    w.user_id,
+    'refund',
+    w.amount,
+    `Hoàn tiền yêu cầu rút #${w.id} bị từ chối`,
+  ]);
+  res.json({ message: 'Đã từ chối và hoàn tiền về ví người dùng!' });
+});
+
+// Tự động phát thưởng Top 1-3 tháng trước vào ngày mùng 1 hàng tháng
+async function processMonthlyTopRewards() {
+  try {
+    const now = new Date();
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const alreadyPaid = await db.get('SELECT month FROM monthly_payouts WHERE month = ?', [prevMonth]);
+    if (alreadyPaid) return;
+
+    const monthFilter = db.isPostgres
+      ? `TO_CHAR(t.created_at, 'YYYY-MM') = ?`
+      : `strftime('%Y-%m', t.created_at) = ?`;
+
+    const topUsers = await db.all(
+      `SELECT u.id, u.username, COALESCE(SUM(t.amount), 0) as earned
+       FROM users u
+       JOIN transactions t ON u.id = t.user_id
+       WHERE t.amount > 0 AND t.type != 'top_reward' AND ${monthFilter}
+       GROUP BY u.id, u.username
+       ORDER BY earned DESC
+       LIMIT 3`,
+      [prevMonth]
+    );
+
+    const prizes = [30000, 20000, 10000];
+    for (let i = 0; i < topUsers.length; i++) {
+      const reward = prizes[i];
+      await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
+        reward,
+        reward,
+        topUsers[i].id,
+      ]);
+      await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
+        topUsers[i].id,
+        'top_reward',
+        reward,
+        `Thưởng Đua Top #${i + 1} tháng ${prevMonth}`,
+      ]);
+    }
+
+    await db.run('INSERT INTO monthly_payouts (month) VALUES (?)', [prevMonth]);
+    if (topUsers.length > 0) {
+      console.log(`Đã phát thưởng Top tháng ${prevMonth} cho ${topUsers.length} thành viên.`);
+    }
+  } catch (err) {
+    console.error('Monthly top reward error:', err);
+  }
+}
+
 db.initDb()
-  .then(() => {
+  .then(async () => {
+    await processMonthlyTopRewards();
+    setInterval(processMonthlyTopRewards, 60 * 60 * 1000);
     app.listen(PORT, () => {
       console.log(`Hariyenes server running at ${PUBLIC_URL} (local port ${PORT}, db: ${db.isPostgres ? 'PostgreSQL' : 'SQLite'})`);
     });

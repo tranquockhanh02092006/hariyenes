@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hariyenes Admin - Quản lý & Duyệt rút tiền</title>
+  <link rel="manifest" href="admin-manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-logo">
+        <span class="logo-icon">👑</span>
+        <span class="logo-text">Hariyenes Admin</span>
+      </div>
+      <div class="topbar-right">
+        <a href="/" class="btn-outline" style="text-decoration:none;">← Về trang chủ</a>
+        <button id="adminLogoutBtn" class="btn-logout hidden">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login Box -->
+    <div id="adminLoginBox" class="card-panel" style="max-width:400px; margin:40px auto;">
+      <h2 style="margin-bottom:14px;">Đăng nhập Quản trị viên</h2>
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label>Mật khẩu Admin</label>
+          <input type="password" id="adminKeyInput" placeholder="Nhập mật khẩu Admin" required />
+        </div>
+        <button type="submit" class="btn-primary full-width">Vào trang quản lý</button>
+      </form>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminDashboard" class="hidden">
+      <div class="kpi-strip" style="grid-template-columns: repeat(3, 1fr); margin-bottom:24px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng thành viên</div>
+          <div class="kpi-value" id="admTotalUsers">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Doanh thu của bạn (50%)</div>
+          <div class="kpi-value" id="admRevenue" style="color:var(--primary-dark);">0 đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Yêu cầu chờ duyệt</div>
+          <div class="kpi-value" id="admPendingCount" style="color:#b91c1c;">0</div>
+        </div>
+      </div>
+
+      <div class="card-panel" style="max-width:100%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h3>Danh sách yêu cầu rút tiền</h3>
+          <button id="refreshAdminBtn" class="btn-outline">🔄 Làm mới</button>
+        </div>
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Thành viên</th>
+              <th>Phương thức</th>
+              <th>Tài khoản nhận</th>
+              <th>Số tiền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admWithdrawalsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script>
+    let adminKey = localStorage.getItem('hariyenes_admin_key') || '';
+    const fmtVND = (n) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    async function adminApi(path, options = {}) {
+      const res = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey, ...(options.headers || {}) },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi');
+      return data;
+    }
+
+    async function loadAdmin() {
+      try {
+        const data = await adminApi('/api/admin/overview');
+        document.getElementById('adminLoginBox').classList.add('hidden');
+        document.getElementById('adminDashboard').classList.remove('hidden');
+        document.getElementById('adminLogoutBtn').classList.remove('hidden');
+
+        document.getElementById('admTotalUsers').textContent = data.totalUsers;
+        document.getElementById('admRevenue').textContent = fmtVND(data.platformRevenue);
+        document.getElementById('admPendingCount').textContent = data.withdrawals.filter((w) => w.status === 'pending').length;
+
+        const tbody = document.getElementById('admWithdrawalsBody');
+        if (!data.withdrawals.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b">Chưa có yêu cầu rút tiền nào</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.withdrawals
+          .map(
+            (w) => `
+          <tr>
+            <td>#${w.id}</td>
+            <td><strong>${w.username}</strong><br><small style="color:#64748b">${w.email || ''}</small></td>
+            <td>${w.method}</td>
+            <td>${w.account_info}</td>
+            <td style="font-weight:700; color:#d97706;">${fmtVND(w.amount)}</td>
+            <td><strong>${w.status === 'pending' ? '⏳ Chờ duyệt' : w.status === 'completed' ? '✅ Đã chuyển' : '❌ Từ chối'}</strong></td>
+            <td>
+              ${
+                w.status === 'pending'
+                  ? `<button class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveW(${w.id})">Duyệt</button>
+                     <button class="btn-logout" style="padding:5px 10px;font-size:12px;" onclick="rejectW(${w.id})">Từ chối</button>`
+                  : '-'
+              }
+            </td>
+          </tr>`
+          )
+          .join('');
+      } catch (err) {
+        adminKey = '';
+        localStorage.removeItem('hariyenes_admin_key');
+        document.getElementById('adminLoginBox').classList.remove('hidden');
+        document.getElementById('adminDashboard').classList.add('hidden');
+        document.getElementById('adminLogoutBtn').classList.add('hidden');
+      }
+    }
+
+    window.approveW = async (id) => {
+      const res = await adminApi(`/api/admin/withdrawals/${id}/approve`, { method: 'POST' });
+      showToast(res.message);
+      loadAdmin();
+    };
+
+    window.rejectW = async (id) => {
+      const res = await adminApi(`/api/admin/withdrawals/${id}/reject`, { method: 'POST' });
+      showToast(res.message);
+      loadAdmin();
+    };
+
+    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      adminKey = document.getElementById('adminKeyInput').value;
+      localStorage.setItem('hariyenes_admin_key', adminKey);
+      loadAdmin();
+    });
+
+    document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+      adminKey = '';
+      localStorage.removeItem('hariyenes_admin_key');
+      loadAdmin();
+    });
+
+    document.getElementById('refreshAdminBtn').addEventListener('click', loadAdmin);
+
+    if (adminKey) loadAdmin();
+  </script>
+</body>
+</html>

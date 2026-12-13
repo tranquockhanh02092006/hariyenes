@@ -96,6 +96,11 @@ async function initDb() {
         status TEXT DEFAULT 'pending',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS monthly_payouts (
+        month TEXT PRIMARY KEY,
+        paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
     `);
   } else {
     const { DatabaseSync } = require('node:sqlite');
@@ -150,6 +155,11 @@ async function initDb() {
         status TEXT DEFAULT 'pending',
         created_at TEXT DEFAULT (datetime('now')),
         FOREIGN KEY (user_id) REFERENCES users(id)
+      );
+
+      CREATE TABLE IF NOT EXISTS monthly_payouts (
+        month TEXT PRIMARY KEY,
+        paid_at TEXT DEFAULT (datetime('now'))
       );
     `);
   }
