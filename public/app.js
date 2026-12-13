@@ -1,4 +1,4 @@
-let token = localStorage.getItem('minitask_token') || '';
+let token = localStorage.getItem('hariyenes_token_v2') || '';
 let deviceId = localStorage.getItem('hariyenes_device_id');
 if (!deviceId) {
   deviceId = (crypto.randomUUID ? crypto.randomUUID() : `dev_${Date.now()}_${Math.random().toString(36).slice(2)}`);
@@ -111,7 +111,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
       body: JSON.stringify(body),
     });
     token = data.token;
-    localStorage.setItem('minitask_token', token);
+    localStorage.setItem('hariyenes_token_v2', token);
     // Leaderboard
 async function loadLeaderboard(period = 'day') {
   const dayBtn = document.getElementById('lbDayBtn');
@@ -229,7 +229,7 @@ updateAuthUI();
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
   token = '';
-  localStorage.removeItem('minitask_token');
+  localStorage.removeItem('hariyenes_token_v2');
   // Leaderboard
 async function loadLeaderboard(period = 'day') {
   const dayBtn = document.getElementById('lbDayBtn');
@@ -365,7 +365,7 @@ async function loadDashboard() {
     document.getElementById('referralCount').textContent = stats.referralCount || 0;
   } catch {
     token = '';
-    localStorage.removeItem('minitask_token');
+    localStorage.removeItem('hariyenes_token_v2');
     // Leaderboard
 async function loadLeaderboard(period = 'day') {
   const dayBtn = document.getElementById('lbDayBtn');
