@@ -53,7 +53,10 @@ app.post('/api/auth/register', async (req, res) => {
     let referredBy = null;
     if (referral_code && referral_code.trim()) {
       const inviter = await db.get('SELECT id FROM users WHERE referral_code = ?', [referral_code.trim().toUpperCase()]);
-      if (inviter) referredBy = inviter.id;
+      if (!inviter) {
+        return res.status(400).json({ error: 'Mã giới thiệu không tồn tại, vui lòng kiểm tra lại!' });
+      }
+      referredBy = inviter.id;
     }
 
     const hash = bcrypt.hashSync(password, 10);
@@ -136,8 +139,8 @@ app.get('/api/me', authMiddleware, async (req, res) => {
   }
 });
 
-// Leaderboard (day / week / month)
-app.get('/api/leaderboard', authMiddleware, async (req, res) => {
+// Leaderboard (day / week / month) - public for guests
+app.get('/api/leaderboard', async (req, res) => {
   try {
     const period = ['week', 'month'].includes(req.query.period) ? req.query.period : 'day';
     let dateFilter;
@@ -168,8 +171,8 @@ app.get('/api/leaderboard', authMiddleware, async (req, res) => {
   }
 });
 
-// List tasks
-app.get('/api/tasks', authMiddleware, async (req, res) => {
+// List tasks - public for guests
+app.get('/api/tasks', async (req, res) => {
   const tasks = await db.all('SELECT * FROM tasks ORDER BY category, id');
   res.json({ tasks });
 });

@@ -43,15 +43,31 @@ document.querySelectorAll('[data-tab]').forEach((el) => {
 });
 
 // Auth handling
+function openAuthModal() {
+  document.getElementById('authOverlay').classList.remove('hidden');
+}
+
 function updateAuthUI() {
   const overlay = document.getElementById('authOverlay');
+  const loginBtn = document.getElementById('loginBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  overlay.classList.add('hidden');
   if (!token) {
-    overlay.classList.remove('hidden');
+    loginBtn.classList.remove('hidden');
+    logoutBtn.classList.add('hidden');
+    document.getElementById('topUsername').textContent = 'Khách';
+    document.getElementById('welcomeUser').textContent = 'bạn';
   } else {
-    overlay.classList.add('hidden');
+    loginBtn.classList.add('hidden');
+    logoutBtn.classList.remove('hidden');
     loadDashboard();
   }
 }
+
+document.getElementById('loginBtn').addEventListener('click', openAuthModal);
+document.getElementById('closeAuthBtn').addEventListener('click', () => {
+  document.getElementById('authOverlay').classList.add('hidden');
+});
 
 document.getElementById('authSwitchLink').addEventListener('click', (e) => {
   e.preventDefault();
@@ -139,6 +155,10 @@ document.getElementById('copyRefBtn').addEventListener('click', () => {
 
 // Daily Check-in
 async function doCheckin() {
+  if (!token) {
+    showToast('Vui lòng đăng nhập để điểm danh!');
+    return openAuthModal();
+  }
   try {
     const res = await api('/api/checkin', { method: 'POST' });
     showToast(res.message);
@@ -164,13 +184,6 @@ document.getElementById('donateForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message);
   }
-});
-
-// CSKH Form
-document.getElementById('cskhForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  document.getElementById('cskhMessage').value = '';
-  showToast('Đã gửi yêu cầu hỗ trợ tới CSKH Hariyenes!');
 });
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
@@ -276,6 +289,10 @@ document.getElementById('copyRefBtn').addEventListener('click', () => {
 
 // Daily Check-in
 async function doCheckin() {
+  if (!token) {
+    showToast('Vui lòng đăng nhập để điểm danh!');
+    return openAuthModal();
+  }
   try {
     const res = await api('/api/checkin', { method: 'POST' });
     showToast(res.message);
@@ -301,13 +318,6 @@ document.getElementById('donateForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message);
   }
-});
-
-// CSKH Form
-document.getElementById('cskhForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  document.getElementById('cskhMessage').value = '';
-  showToast('Đã gửi yêu cầu hỗ trợ tới CSKH Hariyenes!');
 });
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
@@ -431,6 +441,10 @@ document.getElementById('copyRefBtn').addEventListener('click', () => {
 
 // Daily Check-in
 async function doCheckin() {
+  if (!token) {
+    showToast('Vui lòng đăng nhập để điểm danh!');
+    return openAuthModal();
+  }
   try {
     const res = await api('/api/checkin', { method: 'POST' });
     showToast(res.message);
@@ -456,13 +470,6 @@ document.getElementById('donateForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message);
   }
-});
-
-// CSKH Form
-document.getElementById('cskhForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  document.getElementById('cskhMessage').value = '';
-  showToast('Đã gửi yêu cầu hỗ trợ tới CSKH Hariyenes!');
 });
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
@@ -544,6 +551,10 @@ async function loadTasks() {
 }
 
 window.completeTask = async (id) => {
+  if (!token) {
+    showToast('Vui lòng đăng nhập để làm nhiệm vụ!');
+    return openAuthModal();
+  }
   try {
     const res = await api(`/api/tasks/${id}/complete`, { method: 'POST' });
     showToast(res.message);
@@ -574,6 +585,11 @@ document.getElementById('withdrawForm').addEventListener('submit', async (e) => 
 
 // Transactions
 async function loadTransactions() {
+  if (!token) {
+    document.getElementById('txTableBody').innerHTML =
+      '<tr><td colspan="5" style="text-align:center;color:#64748b">Vui lòng đăng nhập để xem lịch sử giao dịch</td></tr>';
+    return;
+  }
   const { transactions } = await api('/api/transactions');
   const tbody = document.getElementById('txTableBody');
   if (!transactions.length) {
@@ -640,6 +656,10 @@ document.getElementById('copyRefBtn').addEventListener('click', () => {
 
 // Daily Check-in
 async function doCheckin() {
+  if (!token) {
+    showToast('Vui lòng đăng nhập để điểm danh!');
+    return openAuthModal();
+  }
   try {
     const res = await api('/api/checkin', { method: 'POST' });
     showToast(res.message);
@@ -665,13 +685,6 @@ document.getElementById('donateForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message);
   }
-});
-
-// CSKH Form
-document.getElementById('cskhForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  document.getElementById('cskhMessage').value = '';
-  showToast('Đã gửi yêu cầu hỗ trợ tới CSKH Hariyenes!');
 });
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
