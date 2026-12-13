@@ -170,22 +170,6 @@ async function doCheckin() {
 document.getElementById('bannerCheckinBtn').addEventListener('click', doCheckin);
 document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
 
-// Donate Form
-document.getElementById('donateForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    const amount = document.getElementById('donateAmount').value;
-    const res = await api('/api/donate', {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
-    });
-    showToast(res.message);
-    loadDashboard();
-  } catch (err) {
-    showToast(err.message);
-  }
-});
-
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
   const canvas = document.getElementById('bgParticles');
@@ -303,22 +287,6 @@ async function doCheckin() {
 }
 document.getElementById('bannerCheckinBtn').addEventListener('click', doCheckin);
 document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
-
-// Donate Form
-document.getElementById('donateForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    const amount = document.getElementById('donateAmount').value;
-    const res = await api('/api/donate', {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
-    });
-    showToast(res.message);
-    loadDashboard();
-  } catch (err) {
-    showToast(err.message);
-  }
-});
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
@@ -455,22 +423,6 @@ async function doCheckin() {
 }
 document.getElementById('bannerCheckinBtn').addEventListener('click', doCheckin);
 document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
-
-// Donate Form
-document.getElementById('donateForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    const amount = document.getElementById('donateAmount').value;
-    const res = await api('/api/donate', {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
-    });
-    showToast(res.message);
-    loadDashboard();
-  } catch (err) {
-    showToast(err.message);
-  }
-});
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
@@ -670,22 +622,6 @@ async function doCheckin() {
 }
 document.getElementById('bannerCheckinBtn').addEventListener('click', doCheckin);
 document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
-
-// Donate Form
-document.getElementById('donateForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    const amount = document.getElementById('donateAmount').value;
-    const res = await api('/api/donate', {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
-    });
-    showToast(res.message);
-    loadDashboard();
-  } catch (err) {
-    showToast(err.message);
-  }
-});
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
