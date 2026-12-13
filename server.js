@@ -279,14 +279,31 @@ app.post('/api/donate', authMiddleware, async (req, res) => {
 
 // Withdraw
 app.post('/api/withdraw', authMiddleware, async (req, res) => {
-  const { amount, method, account_info } = req.body || {};
+  const { amount, method, account_info, bank_name, account_name } = req.body || {};
   const numAmount = Number(amount);
   if (!numAmount || numAmount < 70000) {
     return res.status(400).json({ error: 'Số tiền rút tối thiểu là 70.000đ' });
   }
-  if (!method || !account_info) {
+  const cleanAcc = (account_info || '').trim();
+  if (!method || !cleanAcc) {
     return res.status(400).json({ error: 'Vui lòng nhập phương thức và thông tin nhận tiền' });
   }
+
+  let formattedAccount = cleanAcc;
+  if (method === 'Momo' || method === 'TheCao') {
+    if (!/^0[35789]\d{8}$/.test(cleanAcc)) {
+      return res.status(400).json({ error: 'Số điện thoại không hợp lệ (phải gồm 10 chữ số, bắt đầu bằng 03/05/07/08/09)' });
+    }
+  } else if (method === 'Bank') {
+    if (!/^\d{6,20}$/.test(cleanAcc)) {
+      return res.status(400).json({ error: 'Số tài khoản ngân hàng không hợp lệ (chỉ gồm 6–20 chữ số)' });
+    }
+    if (!bank_name || !account_name || account_name.trim().length < 2) {
+      return res.status(400).json({ error: 'Vui lòng chọn Ngân hàng và nhập Tên chủ tài khoản' });
+    }
+    formattedAccount = `${bank_name} - ${cleanAcc} - ${account_name.trim().toUpperCase()}`;
+  }
+
   const user = await db.get('SELECT username, balance FROM users WHERE id = ?', [req.user.id]);
   if (user.balance < numAmount) {
     return res.status(400).json({ error: 'Số dư khả dụng không đủ' });
@@ -297,18 +314,18 @@ app.post('/api/withdraw', authMiddleware, async (req, res) => {
     req.user.id,
     numAmount,
     method,
-    account_info,
+    formattedAccount,
   ]);
   await db.run('INSERT INTO transactions (user_id, type, amount, description, status) VALUES (?, ?, ?, ?, ?)', [
     req.user.id,
     'withdraw',
     -numAmount,
-    `Rút tiền qua ${method} (${account_info})`,
+    `Rút tiền qua ${method} (${formattedAccount})`,
     'pending',
   ]);
 
   notifyTelegram(
-    `🔔 YÊU CẦU RÚT TIỀN MỚI\n👤 Thành viên: ${user.username}\n💰 Số tiền: ${numAmount.toLocaleString('vi-VN')}đ\n💳 Phương thức: ${method}\n📌 Tài khoản: ${account_info}`
+    `🔔 YÊU CẦU RÚT TIỀN MỚI\n👤 Thành viên: ${user.username}\n💰 Số tiền: ${numAmount.toLocaleString('vi-VN')}đ\n💳 Phương thức: ${method}\n📌 Tài khoản: ${formattedAccount}`
   );
 
   res.json({ message: `Đã gửi yêu cầu rút ${numAmount.toLocaleString('vi-VN')}đ thành công!` });

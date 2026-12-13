@@ -517,18 +517,36 @@ window.completeTask = async (id) => {
 };
 
 // Withdraw
+const withdrawMethodEl = document.getElementById('withdrawMethod');
+withdrawMethodEl.addEventListener('change', () => {
+  const isBank = withdrawMethodEl.value === 'Bank';
+  const isMomo = withdrawMethodEl.value === 'Momo';
+  document.getElementById('bankSelectGroup').classList.toggle('hidden', !isBank);
+  document.getElementById('accountNameGroup').classList.toggle('hidden', !isBank);
+  document.getElementById('withdrawAccountName').required = isBank;
+  document.getElementById('accountInfoLabel').textContent = isBank
+    ? 'Số tài khoản ngân hàng (chỉ nhập số)'
+    : isMomo
+      ? 'Số điện thoại MoMo (10 số)'
+      : 'Số điện thoại nhận thẻ cào (10 số)';
+  document.getElementById('withdrawAccount').placeholder = isBank ? 'Nhập STK ngân hàng (6-20 chữ số)' : 'Nhập số điện thoại 10 chữ số';
+});
+
 document.getElementById('withdrawForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    const method = document.getElementById('withdrawMethod').value;
+    const method = withdrawMethodEl.value;
     const account_info = document.getElementById('withdrawAccount').value;
+    const bank_name = document.getElementById('withdrawBank').value;
+    const account_name = document.getElementById('withdrawAccountName').value;
     const amount = document.getElementById('withdrawAmount').value;
     const res = await api('/api/withdraw', {
       method: 'POST',
-      body: JSON.stringify({ method, account_info, amount }),
+      body: JSON.stringify({ method, account_info, bank_name, account_name, amount }),
     });
     showToast(res.message);
     document.getElementById('withdrawForm').reset();
+    withdrawMethodEl.dispatchEvent(new Event('change'));
     loadDashboard();
   } catch (err) {
     showToast(err.message);
