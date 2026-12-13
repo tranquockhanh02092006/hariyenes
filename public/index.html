@@ -66,6 +66,7 @@
         <button class="nav-pill" data-tab="cskh">CSKH</button>
       </nav>
       <div class="topbar-right">
+        <div id="google_translate_element" title="Chọn ngôn ngữ"></div>
         <span class="balance-badge" id="topBalance">0 đ</span>
         <span class="user-name" id="topUsername">Khách</span>
         <button class="btn-primary" id="loginBtn">Đăng nhập</button>
@@ -419,5 +420,14 @@
 
   <div id="toast" class="toast hidden"></div>
   <script src="app.js?v=2"></script>
+  <script>
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement(
+        { pageLanguage: 'vi', autoDisplay: false },
+        'google_translate_element'
+      );
+    }
+  </script>
+  <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>

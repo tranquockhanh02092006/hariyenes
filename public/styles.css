@@ -216,6 +216,15 @@ body {
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
 }
 
+.goog-te-banner-frame.skiptranslate, .VIpgJd-ZVi9od-ORHb-OEVmcd { display: none !important; }
+body { top: 0 !important; }
+#google_translate_element select {
+  padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.goog-te-gadget { font-size: 0 !important; }
+.goog-te-gadget span { display: none !important; }
+
 @media (max-width: 960px) {
   .bento-top, .kpi-strip, .feature-grid { grid-template-columns: 1fr; }
   .topbar-inner { flex-wrap: wrap; }
