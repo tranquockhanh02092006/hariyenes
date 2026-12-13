@@ -219,6 +219,19 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
   draw();
 })();
 
+// Kiểm tra kết quả vượt link từ /verify
+(function checkVerifyResult() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('verified') === '1') {
+    const reward = params.get('reward') || 0;
+    showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
+    window.history.replaceState({}, document.title, '/');
+  } else if (params.get('verified') === '0') {
+    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    window.history.replaceState({}, document.title, '/');
+  }
+})();
+
 updateAuthUI();
     showToast(`Chào mừng ${data.username}!`);
   } catch (err) {
@@ -335,6 +348,19 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     requestAnimationFrame(draw);
   }
   draw();
+})();
+
+// Kiểm tra kết quả vượt link từ /verify
+(function checkVerifyResult() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('verified') === '1') {
+    const reward = params.get('reward') || 0;
+    showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
+    window.history.replaceState({}, document.title, '/');
+  } else if (params.get('verified') === '0') {
+    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    window.history.replaceState({}, document.title, '/');
+  }
 })();
 
 updateAuthUI();
@@ -473,6 +499,19 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
   draw();
 })();
 
+// Kiểm tra kết quả vượt link từ /verify
+(function checkVerifyResult() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('verified') === '1') {
+    const reward = params.get('reward') || 0;
+    showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
+    window.history.replaceState({}, document.title, '/');
+  } else if (params.get('verified') === '0') {
+    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    window.history.replaceState({}, document.title, '/');
+  }
+})();
+
 updateAuthUI();
   }
 }
@@ -508,9 +547,8 @@ window.completeTask = async (id) => {
     return openAuthModal();
   }
   try {
-    const res = await api(`/api/tasks/${id}/complete`, { method: 'POST' });
-    showToast(res.message);
-    loadDashboard();
+    const res = await api(`/api/tasks/${id}/start`, { method: 'POST' });
+    window.location.href = res.shortUrl;
   } catch (err) {
     showToast(err.message);
   }
@@ -688,6 +726,19 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     requestAnimationFrame(draw);
   }
   draw();
+})();
+
+// Kiểm tra kết quả vượt link từ /verify
+(function checkVerifyResult() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('verified') === '1') {
+    const reward = params.get('reward') || 0;
+    showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
+    window.history.replaceState({}, document.title, '/');
+  } else if (params.get('verified') === '0') {
+    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    window.history.replaceState({}, document.title, '/');
+  }
 })();
 
 updateAuthUI();

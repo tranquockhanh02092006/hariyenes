@@ -102,6 +102,14 @@ async function initDb() {
         month TEXT PRIMARY KEY,
         paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS task_tokens (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        task_id INTEGER NOT NULL REFERENCES tasks(id),
+        used INTEGER DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
     `);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ip_address TEXT;`);
   } else {
@@ -163,6 +171,14 @@ async function initDb() {
       CREATE TABLE IF NOT EXISTS monthly_payouts (
         month TEXT PRIMARY KEY,
         paid_at TEXT DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS task_tokens (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        task_id INTEGER NOT NULL,
+        used INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
       );
     `);
   }

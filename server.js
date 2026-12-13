@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const path = require('path');
 const db = require('./db');
 
@@ -203,6 +204,75 @@ app.get('/api/leaderboard', async (req, res) => {
 app.get('/api/tasks', async (req, res) => {
   const tasks = await db.all('SELECT * FROM tasks ORDER BY category, id');
   res.json({ tasks });
+});
+
+// Start task: tạo token 1 lần & gọi API rút gọn link nếu có API Key
+const SHORTLINK_APIS = {
+  LayMa: { key: process.env.LAYMA_API || '', endpoint: 'https://api.layma.net/api/admin/shortlink/quicklink' },
+  LinkTop: { key: process.env.LINKTOP_API || '', endpoint: 'https://linktop.vn/api' },
+  OnTop: { key: process.env.ONTOP_API || '', endpoint: 'https://ontop.vn/api' },
+  TrafficVN: { key: process.env.TRAFFICVN_API || '', endpoint: 'https://trafficvn.net/api' },
+  AzLink: { key: process.env.AZLINK_API || '', endpoint: 'https://azlink.pro/api' },
+};
+
+app.post('/api/tasks/:id/start', authMiddleware, async (req, res) => {
+  const task = await db.get('SELECT * FROM tasks WHERE id = ?', [req.params.id]);
+  if (!task) return res.status(404).json({ error: 'Nhiệm vụ không tồn tại' });
+
+  const token = crypto.randomBytes(16).toString('hex');
+  await db.run('INSERT INTO task_tokens (token, user_id, task_id) VALUES (?, ?, ?)', [token, req.user.id, task.id]);
+
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const callbackUrl = `${baseUrl}/verify?token=${token}`;
+  let shortUrl = callbackUrl;
+
+  const cfg = SHORTLINK_APIS[task.provider];
+  if (cfg && cfg.key) {
+    try {
+      const apiUrl = `${cfg.endpoint}?api=${encodeURIComponent(cfg.key)}&url=${encodeURIComponent(callbackUrl)}`;
+      const r = await fetch(apiUrl);
+      const d = await r.json();
+      if (d && d.shortenedUrl) shortUrl = d.shortenedUrl;
+      else if (d && d.url) shortUrl = d.url;
+    } catch (err) {
+      console.error(`Shortlink API error (${task.provider}):`, err.message);
+    }
+  }
+
+  res.json({ shortUrl });
+});
+
+// Verify callback khi người dùng vượt link xong
+app.get('/verify', async (req, res) => {
+  const { token } = req.query;
+  if (!token) return res.redirect('/?verified=0');
+
+  const record = await db.get('SELECT * FROM task_tokens WHERE token = ? AND used = 0', [token]);
+  if (!record) return res.redirect('/?verified=0');
+
+  const task = await db.get('SELECT * FROM tasks WHERE id = ?', [record.task_id]);
+  if (!task) return res.redirect('/?verified=0');
+
+  await db.run('UPDATE task_tokens SET used = 1 WHERE token = ?', [token]);
+
+  const sourceRevenue = task.source_revenue || task.reward * 2;
+  const userReward = Math.floor(sourceRevenue * 0.5);
+  const platformFee = sourceRevenue - userReward;
+
+  await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
+    userReward,
+    userReward,
+    record.user_id,
+  ]);
+  await db.run('INSERT INTO transactions (user_id, type, amount, platform_fee, description) VALUES (?, ?, ?, ?, ?)', [
+    record.user_id,
+    task.category,
+    userReward,
+    platformFee,
+    `Hoàn thành ${task.title} (${task.provider})`,
+  ]);
+
+  res.redirect(`/?verified=1&reward=${userReward}`);
 });
 
 // Complete task (chia tỷ lệ 5/5: user nhận 50%, nền tảng giữ 50%)
