@@ -26,9 +26,25 @@ function authMiddleware(req, res, next) {
   }
 }
 
+// Chống spam đăng ký theo IP (in-memory rate limit)
+const registerRateLimit = new Map();
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  return (fwd ? fwd.split(',')[0] : req.socket?.remoteAddress || '').trim();
+}
+
 // Register
 app.post('/api/auth/register', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const now = Date.now();
+    const attempts = (registerRateLimit.get(clientIp) || []).filter((t) => now - t < 10 * 60 * 1000);
+    if (attempts.length >= 3) {
+      return res.status(429).json({ error: 'Thao tác quá nhanh, vui lòng thử lại sau 10 phút!' });
+    }
+    attempts.push(now);
+    registerRateLimit.set(clientIp, attempts);
+
     const { username, email, password, referral_code, device_id } = req.body || {};
     if (!username || !email || !password || username.length < 3 || password.length < 4) {
       return res.status(400).json({ error: 'Tên đăng nhập (>=3 ký tự), Gmail và mật khẩu (>=4 ký tự) là bắt buộc' });
@@ -45,6 +61,13 @@ app.post('/api/auth/register', async (req, res) => {
       }
     }
 
+    if (clientIp) {
+      const ipUsed = await db.get('SELECT id FROM users WHERE ip_address = ?', [clientIp]);
+      if (ipUsed) {
+        return res.status(403).json({ error: 'Mạng/IP này đã tạo tài khoản rồi. Mỗi người chỉ được tạo 1 tài khoản!' });
+      }
+    }
+
     const existing = await db.get('SELECT id FROM users WHERE username = ? OR email = ?', [username.trim(), cleanEmail]);
     if (existing) {
       return res.status(409).json({ error: 'Tên đăng nhập hoặc Gmail đã tồn tại' });
@@ -52,9 +75,14 @@ app.post('/api/auth/register', async (req, res) => {
 
     let referredBy = null;
     if (referral_code && referral_code.trim()) {
-      const inviter = await db.get('SELECT id FROM users WHERE referral_code = ?', [referral_code.trim().toUpperCase()]);
+      const inviter = await db.get('SELECT id, ip_address, device_id FROM users WHERE referral_code = ?', [
+        referral_code.trim().toUpperCase(),
+      ]);
       if (!inviter) {
         return res.status(400).json({ error: 'Mã giới thiệu không tồn tại, vui lòng kiểm tra lại!' });
+      }
+      if ((clientIp && inviter.ip_address === clientIp) || (device_id && inviter.device_id === device_id)) {
+        return res.status(403).json({ error: 'Không thể tự nhập mã giới thiệu trên cùng thiết bị hoặc mạng!' });
       }
       referredBy = inviter.id;
     }
@@ -62,8 +90,8 @@ app.post('/api/auth/register', async (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     const myRefCode = `HY${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
     const info = await db.run(
-      'INSERT INTO users (username, email, password_hash, device_id, referral_code, referred_by) VALUES (?, ?, ?, ?, ?, ?)',
-      [username.trim(), cleanEmail, hash, device_id || null, myRefCode, referredBy]
+      'INSERT INTO users (username, email, password_hash, device_id, ip_address, referral_code, referred_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [username.trim(), cleanEmail, hash, device_id || null, clientIp || null, myRefCode, referredBy]
     );
 
     if (referredBy) {

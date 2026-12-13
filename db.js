@@ -55,6 +55,7 @@ async function initDb() {
         email TEXT UNIQUE,
         password_hash TEXT NOT NULL,
         device_id TEXT,
+        ip_address TEXT,
         balance INTEGER DEFAULT 0,
         total_earned INTEGER DEFAULT 0,
         telegram_linked INTEGER DEFAULT 0,
@@ -102,6 +103,7 @@ async function initDb() {
         paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ip_address TEXT;`);
   } else {
     const { DatabaseSync } = require('node:sqlite');
     sqliteDb = new DatabaseSync(path.join(__dirname, 'minitask.db'));
@@ -113,6 +115,7 @@ async function initDb() {
         email TEXT UNIQUE,
         password_hash TEXT NOT NULL,
         device_id TEXT,
+        ip_address TEXT,
         balance INTEGER DEFAULT 0,
         total_earned INTEGER DEFAULT 0,
         telegram_linked INTEGER DEFAULT 0,
