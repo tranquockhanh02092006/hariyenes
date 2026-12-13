@@ -42,9 +42,10 @@ async function queryRun(sql, params = []) {
 async function initDb() {
   if (isPostgres) {
     const { Pool } = require('pg');
+    const useSsl = process.env.DATABASE_URL.includes('render.com') || process.env.DATABASE_URL.includes('sslmode=require');
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
 
     await pool.query(`
