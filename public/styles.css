@@ -1,14 +1,14 @@
 :root {
-  --bg: #f4f6f9;
+  --bg: #fafafa;
   --surface: #ffffff;
   --primary: #d97706;
   --primary-dark: #92400e;
   --primary-light: #fef3c7;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #e2e8f0;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.07);
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.05);
   --radius: 16px;
 }
 
@@ -96,26 +96,26 @@ body {
 .banner-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .wallet-bento {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  color: #fff; border-radius: var(--radius); padding: 28px;
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  color: #78350f; border-radius: var(--radius); padding: 28px;
   display: flex; flex-direction: column; justify-content: space-between;
-  border: 1px solid rgba(245, 158, 11, 0.4); box-shadow: var(--shadow-md);
+  border: 1px solid #fcd34d; box-shadow: var(--shadow-sm);
   position: relative; overflow: hidden; transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 .wallet-bento::after {
   content: ''; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
   transform: rotate(25deg); transition: left 0.6s ease;
 }
 .wallet-bento:hover::after { left: 130%; }
-.wallet-bento:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(15, 23, 42, 0.18); }
-.wallet-bento-top { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.8px; opacity: 0.85; font-weight: 600; }
-.live-dot { color: #fbbf24; font-weight: 700; animation: pulseDot 1.8s ease-in-out infinite; }
+.wallet-bento:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.wallet-bento-top { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.8px; color: #92400e; font-weight: 700; }
+.live-dot { color: #d97706; font-weight: 700; animation: pulseDot 1.8s ease-in-out infinite; }
 @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-.wallet-bento-balance { font-size: 40px; font-weight: 800; color: #fcd34d; margin: 16px 0; letter-spacing: -1px; }
-.wallet-bento-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; opacity: 0.92; }
+.wallet-bento-balance { font-size: 40px; font-weight: 800; color: #b45309; margin: 16px 0; letter-spacing: -1px; }
+.wallet-bento-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #92400e; }
 .btn-gold-sm {
-  background: linear-gradient(135deg, #fbbf24, #d97706); color: #0f172a; border: none; padding: 8px 15px;
+  background: #d97706; color: #ffffff; border: none; padding: 8px 15px;
   border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 12px; transition: 0.2s;
 }
 .btn-gold-sm:hover { transform: translateY(-1px); }
