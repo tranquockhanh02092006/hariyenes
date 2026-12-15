@@ -116,6 +116,7 @@ async function initDb() {
     `);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ip_address TEXT;`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_locked INTEGER DEFAULT 0;`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_rewarded INTEGER DEFAULT 0;`);
     await pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_active INTEGER DEFAULT 1;`);
   } else {
     const { DatabaseSync } = require('node:sqlite');

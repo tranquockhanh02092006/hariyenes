@@ -10,7 +10,14 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC_URL = process.env.PUBLIC_URL || 'https://hariyenes.vn';
 const JWT_SECRET = process.env.JWT_SECRET || 'hariyenes-dev-secret-key-2026';
 
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 function authMiddleware(req, res, next) {
@@ -27,8 +34,20 @@ function authMiddleware(req, res, next) {
   }
 }
 
-// Chống spam đăng ký theo IP (in-memory rate limit)
+// Chống spam theo IP (in-memory rate limit)
 const registerRateLimit = new Map();
+const loginRateLimit = new Map();
+const withdrawRateLimit = new Map();
+
+function checkRateLimit(map, ip, maxAttempts, windowMs) {
+  const now = Date.now();
+  const attempts = (map.get(ip) || []).filter((t) => now - t < windowMs);
+  if (attempts.length >= maxAttempts) return false;
+  attempts.push(now);
+  map.set(ip, attempts);
+  return true;
+}
+
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
   return (fwd ? fwd.split(',')[0] : req.socket?.remoteAddress || '').trim();
@@ -38,13 +57,9 @@ function getClientIp(req) {
 app.post('/api/auth/register', async (req, res) => {
   try {
     const clientIp = getClientIp(req);
-    const now = Date.now();
-    const attempts = (registerRateLimit.get(clientIp) || []).filter((t) => now - t < 10 * 60 * 1000);
-    if (attempts.length >= 3) {
+    if (!checkRateLimit(registerRateLimit, clientIp, 3, 10 * 60 * 1000)) {
       return res.status(429).json({ error: 'Thao tác quá nhanh, vui lòng thử lại sau 10 phút!' });
     }
-    attempts.push(now);
-    registerRateLimit.set(clientIp, attempts);
 
     const { username, email, password, referral_code, device_id } = req.body || {};
     if (!username || !email || !password || username.length < 3 || password.length < 4) {
@@ -95,21 +110,6 @@ app.post('/api/auth/register', async (req, res) => {
       [username.trim(), cleanEmail, hash, device_id || null, clientIp || null, myRefCode, referredBy]
     );
 
-    if (referredBy) {
-      const refBonus = 1000;
-      await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
-        refBonus,
-        refBonus,
-        referredBy,
-      ]);
-      await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
-        referredBy,
-        'referral',
-        refBonus,
-        `Thưởng giới thiệu thành viên mới (${username.trim()})`,
-      ]);
-    }
-
     const token = jwt.sign({ id: info.lastInsertRowid, username: username.trim() }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ token, username: username.trim() });
   } catch (err) {
@@ -121,6 +121,10 @@ app.post('/api/auth/register', async (req, res) => {
 // Login
 app.post('/api/auth/login', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(loginRateLimit, clientIp, 10, 5 * 60 * 1000)) {
+      return res.status(429).json({ error: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 5 phút!' });
+    }
     const { username, password } = req.body || {};
     if (!username || !password) {
       return res.status(400).json({ error: 'Vui lòng nhập đầy đủ thông tin' });
@@ -284,7 +288,7 @@ app.get('/verify', async (req, res) => {
   await db.run('UPDATE task_tokens SET used = 1 WHERE token = ?', [token]);
 
   const sourceRevenue = task.source_revenue || task.reward * 2;
-  const userReward = Math.floor(sourceRevenue * 0.5);
+  const userReward = Math.floor(sourceRevenue * 0.6); // Khách hàng nhận 60%, chủ web giữ 40%
   const platformFee = sourceRevenue - userReward;
 
   await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
@@ -300,6 +304,44 @@ app.get('/verify', async (req, res) => {
     `Hoàn thành ${task.title} (${task.provider})`,
   ]);
 
+  // Chỉ cộng thưởng giới thiệu +1.000đ cho CẢ người mời & người được mời khi vượt >= 3 link thật
+  const invitedUser = await db.get('SELECT username, referred_by, COALESCE(ref_rewarded, 0) as ref_rewarded FROM users WHERE id = ?', [
+    record.user_id,
+  ]);
+  if (invitedUser && invitedUser.referred_by && !invitedUser.ref_rewarded) {
+    const doneRow = await db.get("SELECT COUNT(*) as count FROM transactions WHERE user_id = ? AND type = 'shortlink'", [
+      record.user_id,
+    ]);
+    if (Number(doneRow.count) >= 3) {
+      const refBonus = 1000;
+      await db.run('UPDATE users SET ref_rewarded = 1 WHERE id = ?', [record.user_id]);
+      // Cộng cho người mời
+      await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
+        refBonus,
+        refBonus,
+        invitedUser.referred_by,
+      ]);
+      await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
+        invitedUser.referred_by,
+        'referral',
+        refBonus,
+        `Thưởng giới thiệu thành viên (${invitedUser.username} đã vượt 3 link)`,
+      ]);
+      // Cộng cho người được mời
+      await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
+        refBonus,
+        refBonus,
+        record.user_id,
+      ]);
+      await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
+        record.user_id,
+        'referral',
+        refBonus,
+        'Thưởng tân thủ nhập mã giới thiệu (đã vượt 3 link)',
+      ]);
+    }
+  }
+
   res.redirect(`/?verified=1&reward=${userReward}`);
 });
 
@@ -309,7 +351,7 @@ app.post('/api/tasks/:id/complete', authMiddleware, async (req, res) => {
   if (!task) return res.status(404).json({ error: 'Nhiệm vụ không tồn tại' });
 
   const sourceRevenue = task.source_revenue || task.reward * 2;
-  const userReward = Math.floor(sourceRevenue * 0.5);
+  const userReward = Math.floor(sourceRevenue * 0.6); // Khách hàng nhận 60%, chủ web giữ 40%
   const platformFee = sourceRevenue - userReward;
 
   await db.run('UPDATE users SET balance = balance + ?, total_earned = total_earned + ? WHERE id = ?', [
@@ -365,7 +407,14 @@ app.post('/api/donate', authMiddleware, async (req, res) => {
   if (user.balance < numAmount) {
     return res.status(400).json({ error: 'Số dư ví không đủ' });
   }
-  await db.run('UPDATE users SET balance = balance - ? WHERE id = ?', [numAmount, req.user.id]);
+  const deduct = await db.run('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', [
+    numAmount,
+    req.user.id,
+    numAmount,
+  ]);
+  if (!deduct.changes) {
+    return res.status(400).json({ error: 'Số dư khả dụng không đủ' });
+  }
   await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
     req.user.id,
     'donate',
@@ -377,6 +426,10 @@ app.post('/api/donate', authMiddleware, async (req, res) => {
 
 // Withdraw
 app.post('/api/withdraw', authMiddleware, async (req, res) => {
+  const clientIp = getClientIp(req);
+  if (!checkRateLimit(withdrawRateLimit, clientIp, 5, 5 * 60 * 1000)) {
+    return res.status(429).json({ error: 'Gửi yêu cầu rút tiền quá nhanh, vui lòng đợi 5 phút!' });
+  }
   const { amount, method, account_info, bank_name, account_name } = req.body || {};
   const numAmount = Number(amount);
   if (!numAmount || numAmount < 70000) {
@@ -407,7 +460,14 @@ app.post('/api/withdraw', authMiddleware, async (req, res) => {
     return res.status(400).json({ error: 'Số dư khả dụng không đủ' });
   }
 
-  await db.run('UPDATE users SET balance = balance - ? WHERE id = ?', [numAmount, req.user.id]);
+  const deduct = await db.run('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?', [
+    numAmount,
+    req.user.id,
+    numAmount,
+  ]);
+  if (!deduct.changes) {
+    return res.status(400).json({ error: 'Số dư khả dụng không đủ' });
+  }
   await db.run('INSERT INTO withdrawals (user_id, amount, method, account_info) VALUES (?, ?, ?, ?)', [
     req.user.id,
     numAmount,
