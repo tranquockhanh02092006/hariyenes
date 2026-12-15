@@ -111,6 +111,13 @@
   <script>
     let adminKey = localStorage.getItem('hariyenes_admin_key') || '';
     const fmtVND = (n) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -150,9 +157,9 @@
             (w) => `
           <tr>
             <td>#${w.id}</td>
-            <td><strong>${w.username}</strong><br><small style="color:#64748b">${w.email || ''}</small></td>
-            <td>${w.method}</td>
-            <td>${w.account_info}</td>
+            <td><strong>${esc(w.username)}</strong><br><small style="color:#64748b">${esc(w.email || '')}</small></td>
+            <td>${esc(w.method)}</td>
+            <td>${esc(w.account_info)}</td>
             <td style="font-weight:700; color:#d97706;">${fmtVND(w.amount)}</td>
             <td><strong>${w.status === 'pending' ? '⏳ Chờ duyệt' : w.status === 'completed' ? '✅ Đã chuyển' : '❌ Từ chối'}</strong></td>
             <td>
@@ -172,7 +179,7 @@
             (u) => `
           <tr>
             <td>#${u.id}</td>
-            <td><strong>${u.username}</strong><br><small style="color:#64748b">${u.email || ''}</small></td>
+            <td><strong>${esc(u.username)}</strong><br><small style="color:#64748b">${esc(u.email || '')}</small></td>
             <td style="font-weight:700;">${fmtVND(u.balance)}</td>
             <td>${u.is_locked ? '🔒 Đã khóa' : '✅ Hoạt động'}</td>
             <td>
@@ -187,8 +194,8 @@
           .map(
             (t) => `
           <tr>
-            <td><strong>${t.provider}</strong></td>
-            <td>${t.title}</td>
+            <td><strong>${esc(t.provider)}</strong></td>
+            <td>${esc(t.title)}</td>
             <td>${fmtVND(t.reward)}</td>
             <td>${t.daily_limit || 15}/ngày</td>
             <td>${t.is_active === 0 ? '⏸️ Tạm tắt' : '🟢 Đang bật'}</td>

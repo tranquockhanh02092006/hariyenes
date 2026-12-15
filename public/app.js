@@ -7,6 +7,13 @@ if (!deviceId) {
 let isRegisterMode = false;
 
 const fmtVND = (n) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
+const esc = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 function showToast(msg) {
   const toast = document.getElementById('toast');
@@ -133,7 +140,7 @@ async function loadLeaderboard(period = 'day') {
       (u, idx) => `
     <tr>
       <td><strong>#${idx + 1}</strong> ${period === 'month' && monthPrizes[idx] ? `<span style="font-size:11px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;margin-left:4px;">Thưởng ${monthPrizes[idx]}</span>` : ''}</td>
-      <td>${u.username}</td>
+      <td>${esc(u.username)}</td>
       <td>${u.tasks_done}</td>
       <td style="font-weight:700; color:#d97706;">${fmtVND(u.earned)}</td>
     </tr>
@@ -172,6 +179,7 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('bgParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -268,7 +276,7 @@ async function loadLeaderboard(period = 'day') {
       (u, idx) => `
     <tr>
       <td><strong>#${idx + 1}</strong> ${period === 'month' && monthPrizes[idx] ? `<span style="font-size:11px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;margin-left:4px;">Thưởng ${monthPrizes[idx]}</span>` : ''}</td>
-      <td>${u.username}</td>
+      <td>${esc(u.username)}</td>
       <td>${u.tasks_done}</td>
       <td style="font-weight:700; color:#d97706;">${fmtVND(u.earned)}</td>
     </tr>
@@ -307,6 +315,7 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('bgParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -421,7 +430,7 @@ async function loadLeaderboard(period = 'day') {
       (u, idx) => `
     <tr>
       <td><strong>#${idx + 1}</strong> ${period === 'month' && monthPrizes[idx] ? `<span style="font-size:11px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;margin-left:4px;">Thưởng ${monthPrizes[idx]}</span>` : ''}</td>
-      <td>${u.username}</td>
+      <td>${esc(u.username)}</td>
       <td>${u.tasks_done}</td>
       <td style="font-weight:700; color:#d97706;">${fmtVND(u.earned)}</td>
     </tr>
@@ -460,6 +469,7 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('bgParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -540,9 +550,9 @@ async function loadTasks() {
       card.className = 'task-card';
       card.innerHTML = `
       <div>
-        <div class="task-provider">${t.provider}</div>
-        <div class="task-title">${t.title}</div>
-        <div class="subtitle" style="margin-bottom:0">${t.description || ''}</div>
+        <div class="task-provider">${esc(t.provider)}</div>
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="subtitle" style="margin-bottom:0">${esc(t.description || '')}</div>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span class="task-reward">+${fmtVND(t.reward)}</span>
@@ -620,13 +630,13 @@ async function loadTransactions() {
     .map(
       (tx) => `
     <tr>
-      <td>${tx.created_at}</td>
-      <td>${tx.type}</td>
-      <td>${tx.description}</td>
+      <td>${esc(tx.created_at)}</td>
+      <td>${esc(tx.type)}</td>
+      <td>${esc(tx.description)}</td>
       <td style="font-weight:700; color:${tx.amount >= 0 ? '#d97706' : '#b91c1c'}">
         ${tx.amount >= 0 ? '+' : ''}${fmtVND(tx.amount)}
       </td>
-      <td>${tx.status}</td>
+      <td>${esc(tx.status)}</td>
     </tr>
   `
     )
@@ -654,7 +664,7 @@ async function loadLeaderboard(period = 'day') {
       (u, idx) => `
     <tr>
       <td><strong>#${idx + 1}</strong> ${period === 'month' && monthPrizes[idx] ? `<span style="font-size:11px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;margin-left:4px;">Thưởng ${monthPrizes[idx]}</span>` : ''}</td>
-      <td>${u.username}</td>
+      <td>${esc(u.username)}</td>
       <td>${u.tasks_done}</td>
       <td style="font-weight:700; color:#d97706;">${fmtVND(u.earned)}</td>
     </tr>
@@ -693,6 +703,7 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
 
 // Falling Gold Sparkles / Snowfall Ambient Effect
 (function initParticles() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('bgParticles');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');

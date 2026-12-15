@@ -6,6 +6,7 @@ const path = require('path');
 const db = require('./db');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 3000;
 const PUBLIC_URL = process.env.PUBLIC_URL || 'https://hariyenes.vn';
 const JWT_SECRET = process.env.JWT_SECRET || 'hariyenes-dev-secret-key-2026';
@@ -16,6 +17,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
@@ -62,8 +65,8 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     const { username, email, password, referral_code, device_id } = req.body || {};
-    if (!username || !email || !password || username.length < 3 || password.length < 4) {
-      return res.status(400).json({ error: 'Tên đăng nhập (>=3 ký tự), Gmail và mật khẩu (>=4 ký tự) là bắt buộc' });
+    if (!username || !email || !password || !/^[a-zA-Z0-9_.-]{3,24}$/.test(username.trim()) || password.length < 4) {
+      return res.status(400).json({ error: 'Tên đăng nhập chỉ gồm chữ, số, _ . - (3-24 ký tự), Gmail và mật khẩu (>=4 ký tự)' });
     }
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail.endsWith('@gmail.com')) {
@@ -207,9 +210,11 @@ app.get('/api/leaderboard', async (req, res) => {
   }
 });
 
-// List tasks - public for guests
+// List tasks - public for guests (ẩn source_revenue nội bộ)
 app.get('/api/tasks', async (req, res) => {
-  const tasks = await db.all('SELECT * FROM tasks WHERE COALESCE(is_active, 1) = 1 ORDER BY category, id');
+  const tasks = await db.all(
+    'SELECT id, provider, title, description, reward, daily_limit, category FROM tasks WHERE COALESCE(is_active, 1) = 1 ORDER BY category, id'
+  );
   res.json({ tasks });
 });
 
@@ -493,6 +498,11 @@ app.post('/api/withdraw', authMiddleware, async (req, res) => {
 app.get('/api/transactions', authMiddleware, async (req, res) => {
   const transactions = await db.all('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50', [req.user.id]);
   res.json({ transactions });
+});
+
+// JSON 404 cho mọi /api/* không tồn tại
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API không tồn tại' });
 });
 
 const ADMIN_KEY = process.env.ADMIN_KEY || 'hariyenes2026';
