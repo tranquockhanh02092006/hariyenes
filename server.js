@@ -211,7 +211,7 @@ app.get('/api/tasks', async (req, res) => {
 
 // Start task: tạo token 1 lần & gọi API rút gọn link nếu có API Key
 const SHORTLINK_APIS = {
-  LayMa: { key: process.env.LAYMA_API || '', endpoint: 'https://api.layma.net/api/admin/shortlink/quicklink' },
+  LayMa: { key: process.env.LAYMA_API || '', endpoint: 'https://api.layma.net/quicklink' },
   LinkTop: { key: process.env.LINKTOP_API || '', endpoint: 'https://linktop.vn/api' },
   OnTop: { key: process.env.ONTOP_API || '', endpoint: 'https://ontop.vn/api' },
   TrafficVN: { key: process.env.TRAFFICVN_API || '', endpoint: 'https://trafficvn.net/api' },
@@ -243,7 +243,7 @@ app.post('/api/tasks/:id/start', authMiddleware, async (req, res) => {
     try {
       const apiUrl =
         task.provider === 'LayMa'
-          ? `${cfg.endpoint}?tokenUser=${encodeURIComponent(cfg.key)}&link=${encodeURIComponent(callbackUrl)}`
+          ? `${cfg.endpoint}?tokenUser=${encodeURIComponent(cfg.key)}&format=json&url=${encodeURIComponent(callbackUrl)}`
           : `${cfg.endpoint}?api=${encodeURIComponent(cfg.key)}&url=${encodeURIComponent(callbackUrl)}`;
       const r = await fetch(apiUrl);
       const raw = await r.text();
