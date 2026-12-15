@@ -28,7 +28,10 @@ async function queryGet(sql, params = []) {
 async function queryRun(sql, params = []) {
   if (isPostgres) {
     let pgSql = toPgSql(sql);
-    const isInsert = /^\s*INSERT\s+/i.test(pgSql) && !/RETURNING\s+/i.test(pgSql);
+    const isInsert =
+      /^\s*INSERT\s+/i.test(pgSql) &&
+      !/RETURNING\s+/i.test(pgSql) &&
+      !/INTO\s+(task_tokens|monthly_payouts)\b/i.test(pgSql);
     if (isInsert) pgSql += ' RETURNING id';
     const res = await pool.query(pgSql, params);
     return {
