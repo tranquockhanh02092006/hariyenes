@@ -227,7 +227,11 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
     window.history.replaceState({}, document.title, '/');
   } else if (params.get('verified') === '0') {
-    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    const msg =
+      params.get('reason') === 'too_fast'
+        ? '⏳ Bạn vượt link quá nhanh (dưới 5 giây), vui lòng làm lại!'
+        : '❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!';
+    showToast(msg);
     window.history.replaceState({}, document.title, '/');
   }
 })();
@@ -358,7 +362,11 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
     window.history.replaceState({}, document.title, '/');
   } else if (params.get('verified') === '0') {
-    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    const msg =
+      params.get('reason') === 'too_fast'
+        ? '⏳ Bạn vượt link quá nhanh (dưới 5 giây), vui lòng làm lại!'
+        : '❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!';
+    showToast(msg);
     window.history.replaceState({}, document.title, '/');
   }
 })();
@@ -507,7 +515,11 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
     window.history.replaceState({}, document.title, '/');
   } else if (params.get('verified') === '0') {
-    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    const msg =
+      params.get('reason') === 'too_fast'
+        ? '⏳ Bạn vượt link quá nhanh (dưới 5 giây), vui lòng làm lại!'
+        : '❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!';
+    showToast(msg);
     window.history.replaceState({}, document.title, '/');
   }
 })();
@@ -736,7 +748,11 @@ document.getElementById('quickCheckinBtn').addEventListener('click', doCheckin);
     showToast(`🎉 Vượt link thành công! +${fmtVND(reward)}`);
     window.history.replaceState({}, document.title, '/');
   } else if (params.get('verified') === '0') {
-    showToast('❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!');
+    const msg =
+      params.get('reason') === 'too_fast'
+        ? '⏳ Bạn vượt link quá nhanh (dưới 5 giây), vui lòng làm lại!'
+        : '❌ Mã xác nhận không hợp lệ hoặc đã được sử dụng!';
+    showToast(msg);
     window.history.replaceState({}, document.title, '/');
   }
 })();

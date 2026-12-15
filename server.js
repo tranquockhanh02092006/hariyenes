@@ -129,6 +129,9 @@ app.post('/api/auth/login', async (req, res) => {
     if (!user || !bcrypt.compareSync(password, user.password_hash)) {
       return res.status(401).json({ error: 'Sai tên đăng nhập hoặc mật khẩu' });
     }
+    if (user.is_locked) {
+      return res.status(403).json({ error: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ CSKH!' });
+    }
     const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ token, username: user.username });
   } catch (err) {
@@ -202,7 +205,7 @@ app.get('/api/leaderboard', async (req, res) => {
 
 // List tasks - public for guests
 app.get('/api/tasks', async (req, res) => {
-  const tasks = await db.all('SELECT * FROM tasks ORDER BY category, id');
+  const tasks = await db.all('SELECT * FROM tasks WHERE COALESCE(is_active, 1) = 1 ORDER BY category, id');
   res.json({ tasks });
 });
 
@@ -216,8 +219,17 @@ const SHORTLINK_APIS = {
 };
 
 app.post('/api/tasks/:id/start', authMiddleware, async (req, res) => {
-  const task = await db.get('SELECT * FROM tasks WHERE id = ?', [req.params.id]);
-  if (!task) return res.status(404).json({ error: 'Nhiệm vụ không tồn tại' });
+  const task = await db.get('SELECT * FROM tasks WHERE id = ? AND COALESCE(is_active, 1) = 1', [req.params.id]);
+  if (!task) return res.status(404).json({ error: 'Nhiệm vụ không tồn tại hoặc đang tạm khóa' });
+
+  const todayFilter = db.isPostgres ? 'DATE(created_at) = CURRENT_DATE' : "date(created_at) = date('now')";
+  const doneToday = await db.get(
+    `SELECT COUNT(*) as count FROM transactions WHERE user_id = ? AND type = 'shortlink' AND description LIKE ? AND ${todayFilter}`,
+    [req.user.id, `%${task.provider}%`]
+  );
+  if (Number(doneToday.count) >= (task.daily_limit || 15)) {
+    return res.status(429).json({ error: `Bạn đã đạt giới hạn ${task.daily_limit || 15} lượt hôm nay cho nguồn ${task.provider}!` });
+  }
 
   const token = crypto.randomBytes(16).toString('hex');
   await db.run('INSERT INTO task_tokens (token, user_id, task_id) VALUES (?, ?, ?)', [token, req.user.id, task.id]);
@@ -249,6 +261,11 @@ app.get('/verify', async (req, res) => {
 
   const record = await db.get('SELECT * FROM task_tokens WHERE token = ? AND used = 0', [token]);
   if (!record) return res.redirect('/?verified=0');
+
+  const elapsedMs = Date.now() - new Date(record.created_at).getTime();
+  if (elapsedMs < 5000) {
+    return res.redirect('/?verified=0&reason=too_fast');
+  }
 
   const task = await db.get('SELECT * FROM tasks WHERE id = ?', [record.task_id]);
   if (!task) return res.redirect('/?verified=0');
@@ -480,6 +497,49 @@ app.post('/api/admin/withdrawals/:id/reject', adminMiddleware, async (req, res) 
     `Hoàn tiền yêu cầu rút #${w.id} bị từ chối`,
   ]);
   res.json({ message: 'Đã từ chối và hoàn tiền về ví người dùng!' });
+});
+
+// Admin: Users management
+app.get('/api/admin/users', adminMiddleware, async (req, res) => {
+  const users = await db.all(
+    'SELECT id, username, email, balance, total_earned, COALESCE(is_locked, 0) as is_locked, created_at FROM users ORDER BY id DESC LIMIT 100'
+  );
+  res.json({ users });
+});
+
+app.post('/api/admin/users/:id/toggle-lock', adminMiddleware, async (req, res) => {
+  const u = await db.get('SELECT id, COALESCE(is_locked, 0) as is_locked FROM users WHERE id = ?', [req.params.id]);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy user' });
+  const next = u.is_locked ? 0 : 1;
+  await db.run('UPDATE users SET is_locked = ? WHERE id = ?', [next, u.id]);
+  res.json({ message: next ? 'Đã khóa tài khoản!' : 'Đã mở khóa tài khoản!' });
+});
+
+app.post('/api/admin/users/:id/credit', adminMiddleware, async (req, res) => {
+  const amount = Number((req.body || {}).amount);
+  if (!amount) return res.status(400).json({ error: 'Số tiền không hợp lệ' });
+  await db.run('UPDATE users SET balance = balance + ? WHERE id = ?', [amount, req.params.id]);
+  await db.run('INSERT INTO transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [
+    req.params.id,
+    'admin_adjust',
+    amount,
+    `Admin điều chỉnh số dư (${amount > 0 ? '+' : ''}${amount}đ)`,
+  ]);
+  res.json({ message: 'Đã cập nhật số dư!' });
+});
+
+// Admin: Tasks management
+app.get('/api/admin/tasks', adminMiddleware, async (req, res) => {
+  const tasks = await db.all('SELECT * FROM tasks ORDER BY id');
+  res.json({ tasks });
+});
+
+app.post('/api/admin/tasks/:id/toggle', adminMiddleware, async (req, res) => {
+  const t = await db.get('SELECT id, COALESCE(is_active, 1) as is_active FROM tasks WHERE id = ?', [req.params.id]);
+  if (!t) return res.status(404).json({ error: 'Không tìm thấy nhiệm vụ' });
+  const next = t.is_active ? 0 : 1;
+  await db.run('UPDATE tasks SET is_active = ? WHERE id = ?', [next, t.id]);
+  res.json({ message: next ? 'Đã bật nhiệm vụ!' : 'Đã tắt nhiệm vụ!' });
 });
 
 // Tự động phát thưởng Top 1-3 tháng trước vào ngày mùng 1 hàng tháng
