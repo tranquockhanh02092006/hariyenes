@@ -240,23 +240,25 @@ app.post('/api/tasks/:id/start', authMiddleware, async (req, res) => {
 
   const cfg = SHORTLINK_APIS[task.provider];
   if (cfg && cfg.key) {
-    try {
-      const apiUrl =
-        task.provider === 'LayMa'
-          ? `${cfg.endpoint}?tokenUser=${encodeURIComponent(cfg.key)}&format=json&url=${encodeURIComponent(callbackUrl)}`
-          : `${cfg.endpoint}?api=${encodeURIComponent(cfg.key)}&url=${encodeURIComponent(callbackUrl)}`;
-      const r = await fetch(apiUrl);
-      const raw = await r.text();
-      if (raw.trim().startsWith('http')) {
-        shortUrl = raw.trim();
-      } else {
-        const d = JSON.parse(raw);
-        if (d && (d.shortenedUrl || d.url || d.html || d.link)) {
-          shortUrl = d.shortenedUrl || d.url || d.html || d.link;
+    if (task.provider === 'LayMa') {
+      // Dùng chuyển hướng trực tiếp qua trình duyệt người dùng để tránh Cloudflare chặn IP server Render
+      shortUrl = `${cfg.endpoint}?tokenUser=${encodeURIComponent(cfg.key)}&url=${encodeURIComponent(callbackUrl)}`;
+    } else {
+      try {
+        const apiUrl = `${cfg.endpoint}?api=${encodeURIComponent(cfg.key)}&url=${encodeURIComponent(callbackUrl)}`;
+        const r = await fetch(apiUrl);
+        const raw = await r.text();
+        if (raw.trim().startsWith('http')) {
+          shortUrl = raw.trim();
+        } else {
+          const d = JSON.parse(raw);
+          if (d && (d.shortenedUrl || d.url || d.html || d.link)) {
+            shortUrl = d.shortenedUrl || d.url || d.html || d.link;
+          }
         }
+      } catch (err) {
+        console.error(`Shortlink API error (${task.provider}):`, err.message);
       }
-    } catch (err) {
-      console.error(`Shortlink API error (${task.provider}):`, err.message);
     }
   }
 
